@@ -245,11 +245,11 @@ test('a blank conversation state is empty and one bad id does not hide a chat', 
   const badProfile = await profile();
 
   try {
-    const alone = await badProfile.add('alone', ['task-tool_not-a-uuid']);
+    const alone = await badProfile.add('alone', ['task-tool_invalid:composer']);
 
     const listed = await badProfile.add(
       'listed',
-      ['task-tool_not-a-uuid', B],
+      ['task-tool_invalid:composer', B],
       [[`bubbleId:${B}:m`, '{"type":"user","text":"kept"}']],
     );
 
@@ -264,6 +264,27 @@ test('a blank conversation state is empty and one bad id does not hide a chat', 
     );
   } finally {
     await rm(badProfile.root, { recursive: true, force: true });
+  }
+});
+
+test('opaque composer IDs retain bubble history without UUID-shaped IDs', async () => {
+  const { root, ctx, add } = await profile();
+  const id = 'grok_opaque-Ab9';
+
+  try {
+    const workspace = await add(
+      'opaque',
+      [id],
+      [[`bubbleId:${id}:message`, '{"type":"user","text":"kept"}']],
+      '',
+    );
+
+    assert.equal(
+      (await assessWorkspaceHistory(ctx, workspace)).state,
+      'present',
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
   }
 });
 

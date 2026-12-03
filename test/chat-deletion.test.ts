@@ -2578,7 +2578,7 @@ test('uppercase composer ids are deleted and unsafe ids or paths are refused', a
   const before = await dump();
 
   const invalid = await deleteSelectedChats(ctx, entries, [
-    { workspace: entries[0], ids: ['not-a-uuid'] },
+    { workspace: entries[0], ids: ['invalid:composer'] },
   ]);
 
   assert.match(invalid.error || '', /Unsupported composer ID/);

@@ -70,16 +70,87 @@ test('prefix bounds include only the selected composer', () => {
 
   assert.ok(`${lower}message` >= lower && `${lower}message` < upper);
   assert.throws(() => bubbleRange("a' OR 1=1 --"));
-  assert.throws(() => bubbleRange('not-a-uuid'));
 
   for (const observed of [
     'empty-state-draft',
     'task-tool_a404505b-10a1-4846-b615-eec50b9c1bc',
+    'task-02418ab9-bdf4-4994-919e-8ff161f4559a',
+    'task-fe1d2f27-62f1-408a-bf4d-93ac9c3d4604',
   ]) {
     const bounds = bubbleRange(observed);
 
     assert.equal(bounds.lower, `bubbleId:${observed}:`);
     assert.ok(`${bounds.lower}message` < bounds.upper);
+  }
+});
+
+test('opaque Grok IDs need not resemble UUIDs', () => {
+  for (const id of ['grok_Ab9-Z_42', 'not-a-uuid', 'a', '0', '_', '-']) {
+    assert.deepEqual(bubbleRange(id), {
+      lower: `bubbleId:${id}:`,
+      upper: `bubbleId:${id};`,
+    });
+  }
+});
+
+test('composer tokens reject delimiters, controls and SQL syntax', () => {
+  for (const id of [
+    '',
+    'a:b',
+    ':',
+    'a;',
+    "a'",
+    'a"',
+    'a b',
+    'a\t',
+    'a\n',
+    'a\r',
+    'a\0',
+    'a\x1f',
+    'a\x7f',
+    'a/b',
+    'a\\b',
+    'a%',
+    'a*',
+    'a?',
+    'а',
+    'a\u2028',
+    'a\u2029',
+    'a\u200b',
+    "a'); DROP TABLE cursorDiskKV; --",
+    null,
+    undefined,
+    42,
+    {},
+    ['abc'],
+  ]) {
+    assert.throws(() => bubbleRange(id as string), /Unsupported composer ID/);
+  }
+});
+
+test('binary prefix bounds isolate neighboring opaque composer IDs', () => {
+  const ids = ['grok_A', 'grok_A-', 'grok_A_', 'grok_A0', 'grok_a'];
+
+  const keys = ids.flatMap((id) =>
+    ['', 'message', 'nested:message', '\0', '😀'].map(
+      (suffix) => `bubbleId:${id}:${suffix}`,
+    ),
+  );
+
+  for (const id of ids) {
+    const { lower, upper } = bubbleRange(id);
+    const candidates = [...keys, `bubbleId:${id}`, upper, `${upper}message`];
+
+    const actual = candidates.filter(
+      (key) =>
+        Buffer.compare(Buffer.from(key), Buffer.from(lower)) >= 0 &&
+        Buffer.compare(Buffer.from(key), Buffer.from(upper)) < 0,
+    );
+
+    assert.deepEqual(
+      actual,
+      keys.filter((key) => key.startsWith(lower)),
+    );
   }
 });
 

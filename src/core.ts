@@ -189,25 +189,24 @@ export function bubbleRange(composerId: string): {
   /** Exclusive upper bound for this composer's bubble keys. */
   upper: string;
 } {
-  const uuid =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-  const taskTool =
-    /^task-tool_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{8,16}$/i;
-
-  // `empty-state-draft` and `task-tool_<id>` are stored beside normal chats.
+  // IDs are opaque storage-key components, not necessarily UUIDs: Cursor also
+  // stores task-<uuid>, task-tool_<id>, drafts and Grok-provided IDs. Permit a
+  // conservative ASCII token alphabet without coupling it to ID generators.
+  // In particular ':' would let one composer's range include another's keys.
   if (
-    composerId !== 'empty-state-draft' &&
-    !uuid.test(composerId) &&
-    !taskTool.test(composerId)
+    typeof composerId !== 'string' ||
+    composerId.length === 0 ||
+    /[^A-Za-z0-9_-]/.test(composerId)
   ) {
     throw new TypeError(
-      'Unsupported composer ID: validate other observed formats separately',
+      'Unsupported composer ID: expected a nonempty ASCII alphanumeric, hyphen or underscore token',
     );
   }
 
   const lower = `bubbleId:${composerId}:`;
 
+  // Under SQLite's BINARY collation, ';' immediately follows ':'. This is
+  // exactly the ':'-terminated prefix range, regardless of the bubble suffix.
   return { lower, upper: `bubbleId:${composerId};` };
 }
 

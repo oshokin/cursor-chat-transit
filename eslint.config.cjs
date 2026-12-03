@@ -1,4 +1,5 @@
-const jsdoc = require('eslint-plugin-jsdoc').default;
+// Keep ESM-only transitive exports in the native loader, including under tsx.
+const jsdocModule = import('eslint-plugin-jsdoc');
 const js = require('@eslint/js');
 const stylistic = require('@stylistic/eslint-plugin');
 const globals = require('globals');
@@ -54,100 +55,102 @@ const paddingLineBetweenStatements = [
   { blankLine: 'never', prev: 'function-overload', next: 'function' },
 ];
 
-module.exports = tseslint.config(
-  {
-    ignores: [
-      'node_modules/**',
-      'vendor/**',
-      'dist/**',
-      'out/**',
-      '.dev/**',
-      '.vscode-test/**',
-      'coverage/**',
-      'tmp/**',
-      'resources/sidebar-client.js',
-    ],
-  },
-  {
-    files: ['**/*.cjs'],
-    ...js.configs.recommended,
-    languageOptions: {
-      ecmaVersion: 2022,
-      sourceType: 'commonjs',
-      globals: globals.node,
-    },
-    plugins: { '@stylistic': stylistic },
-    rules: {
-      ...js.configs.recommended.rules,
-      '@stylistic/padding-line-between-statements':
-        paddingLineBetweenStatements,
-    },
-  },
-  {
-    files: ['**/*.ts'],
-    extends: [js.configs.recommended, ...tseslint.configs.recommended],
-    languageOptions: {
-      parser: tseslint.parser,
-      parserOptions: { ecmaVersion: 2022, sourceType: 'module' },
-      globals: globals.node,
-    },
-    plugins: { '@stylistic': stylistic },
-    rules: {
-      '@stylistic/padding-line-between-statements':
-        paddingLineBetweenStatements,
-      eqeqeq: ['error', 'always'],
-      'no-unused-vars': 'off',
-      '@typescript-eslint/no-unused-vars': [
-        'error',
-        { argsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
+module.exports = jsdocModule.then(({ default: jsdoc }) =>
+  tseslint.config(
+    {
+      ignores: [
+        'node_modules/**',
+        'vendor/**',
+        'dist/**',
+        'out/**',
+        '.dev/**',
+        '.vscode-test/**',
+        'coverage/**',
+        'tmp/**',
+        'resources/sidebar-client.js',
       ],
-      '@typescript-eslint/no-require-imports': 'off',
     },
-  },
-  {
-    files: ['webview/**/*.ts'],
-    languageOptions: {
-      globals: globals.browser,
+    {
+      files: ['**/*.cjs'],
+      ...js.configs.recommended,
+      languageOptions: {
+        ecmaVersion: 2022,
+        sourceType: 'commonjs',
+        globals: globals.node,
+      },
+      plugins: { '@stylistic': stylistic },
+      rules: {
+        ...js.configs.recommended.rules,
+        '@stylistic/padding-line-between-statements':
+          paddingLineBetweenStatements,
+      },
     },
-  },
-  {
-    files: ['src/**/*.ts', 'webview/**/*.ts'],
-    plugins: { jsdoc },
-    settings: { jsdoc: { mode: 'typescript' } },
-    rules: {
-      'jsdoc/require-jsdoc': [
-        'error',
-        {
-          publicOnly: true,
-          enableFixer: false,
-          require: {
-            FunctionDeclaration: true,
-            ClassDeclaration: true,
-            ArrowFunctionExpression: true,
-            FunctionExpression: true,
+    {
+      files: ['**/*.ts'],
+      extends: [js.configs.recommended, ...tseslint.configs.recommended],
+      languageOptions: {
+        parser: tseslint.parser,
+        parserOptions: { ecmaVersion: 2022, sourceType: 'module' },
+        globals: globals.node,
+      },
+      plugins: { '@stylistic': stylistic },
+      rules: {
+        '@stylistic/padding-line-between-statements':
+          paddingLineBetweenStatements,
+        eqeqeq: ['error', 'always'],
+        'no-unused-vars': 'off',
+        '@typescript-eslint/no-unused-vars': [
+          'error',
+          { argsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
+        ],
+        '@typescript-eslint/no-require-imports': 'off',
+      },
+    },
+    {
+      files: ['webview/**/*.ts'],
+      languageOptions: {
+        globals: globals.browser,
+      },
+    },
+    {
+      files: ['src/**/*.ts', 'webview/**/*.ts'],
+      plugins: { jsdoc },
+      settings: { jsdoc: { mode: 'typescript' } },
+      rules: {
+        'jsdoc/require-jsdoc': [
+          'error',
+          {
+            publicOnly: true,
+            enableFixer: false,
+            require: {
+              FunctionDeclaration: true,
+              ClassDeclaration: true,
+              ArrowFunctionExpression: true,
+              FunctionExpression: true,
+            },
+            contexts: [
+              'TSInterfaceDeclaration',
+              'TSTypeAliasDeclaration',
+              'TSEnumDeclaration',
+              'ExportNamedDeclaration > VariableDeclaration',
+            ],
           },
-          contexts: [
-            'TSInterfaceDeclaration',
-            'TSTypeAliasDeclaration',
-            'TSEnumDeclaration',
-            'ExportNamedDeclaration > VariableDeclaration',
-          ],
-        },
-      ],
-      'jsdoc/no-types': 'error',
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector:
-            'CallExpression[callee.name=/^(execSync|execFileSync|spawnSync)$/]',
-          message: 'Use the asynchronous SQLite transport.',
-        },
-        {
-          selector:
-            'CallExpression[callee.property.name=/^(execSync|execFileSync|spawnSync)$/]',
-          message: 'Use the asynchronous SQLite transport.',
-        },
-      ],
+        ],
+        'jsdoc/no-types': 'error',
+        'no-restricted-syntax': [
+          'error',
+          {
+            selector:
+              'CallExpression[callee.name=/^(execSync|execFileSync|spawnSync)$/]',
+            message: 'Use the asynchronous SQLite transport.',
+          },
+          {
+            selector:
+              'CallExpression[callee.property.name=/^(execSync|execFileSync|spawnSync)$/]',
+            message: 'Use the asynchronous SQLite transport.',
+          },
+        ],
+      },
     },
-  },
+  ),
 );

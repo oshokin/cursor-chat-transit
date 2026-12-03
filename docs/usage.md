@@ -247,7 +247,7 @@ Timeouts apply to the next transfer or analysis. A query deadline is not a deadl
 
 ## Database access
 
-SQLite is bundled through better-sqlite3 13.0.3 (SQLite 3.53.4). Queries run outside the extension host. Native SQL has an independent parent watchdog; cancellation and lost supervision release the worker and its writers. Windows log paths preserve normal single backslash separators, including UNC and extended-length paths.
+SQLite is bundled through better-sqlite3 13.2.0 (SQLite 3.54.1). Queries run outside the extension host. Native SQL has an independent parent watchdog; cancellation and lost supervision release the worker and its writers. Windows log paths preserve normal single backslash separators, including UNC and extended-length paths.
 
 Exports read selected records through a read-only transaction and release it before archive hashing and compression. Imports prepare rows outside Cursor's database, write bounded batches, publish chat headers, and verify the result. Neither operation creates a full database backup. The extension has no full-profile restore command; its journal supports interrupted-import reconciliation, not arbitrary rollback.
 

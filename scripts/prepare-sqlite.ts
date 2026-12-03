@@ -9,7 +9,7 @@ async function main(): Promise<void> {
     await fs.readFile(path.join(source, 'package.json'), 'utf8'),
   ) as { version: string };
 
-  if (metadata.version !== '13.0.3')
+  if (metadata.version !== '13.2.0')
     throw new Error(
       'Unexpected SQLite binding version; review and update the packaged engine deliberately.',
     );
@@ -29,7 +29,7 @@ async function main(): Promise<void> {
     JSON.stringify(
       {
         name: 'better-sqlite3',
-        version: '13.0.3',
+        version: metadata.version,
         main: 'lib/index.js',
         license: 'MIT',
       },

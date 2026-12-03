@@ -91,7 +91,11 @@ function rawLink(header: ComposerHeader): RawLink {
 }
 
 /** Build parent and child links. Conflicting sides are diagnostics, not a guess. */
-export function buildFamily(headers: readonly ComposerHeader[]): FamilyGraph {
+export function buildFamily(
+  headers: readonly ComposerHeader[],
+  /** Presentation may trust a confirmed parent chain over a stale root hint. */
+  options: { ignoreRootHintConflicts?: boolean } = {},
+): FamilyGraph {
   const raw = new Map<string, RawLink>();
 
   for (const header of headers) raw.set(header.composerId, rawLink(header));
@@ -264,8 +268,10 @@ export function buildFamily(headers: readonly ComposerHeader[]): FamilyGraph {
         detail: 'rootParentConversationId does not match the parent chain.',
       });
 
+    const rootBlocksLink = rootDisagrees && !options.ignoreRootHintConflicts;
+
     const unresolved =
-      rootDisagrees ||
+      rootBlocksLink ||
       (!parent &&
         (item.isSubagent ||
           conflicted.has(item.composerId) ||
@@ -277,16 +283,31 @@ export function buildFamily(headers: readonly ComposerHeader[]): FamilyGraph {
 
     nodes.set(item.composerId, {
       composerId: item.composerId,
-      parentComposerId: rootDisagrees ? undefined : parent,
-      rootComposerId: parent && !rootDisagrees ? root : undefined,
-      childComposerIds: rootDisagrees ? [] : kids,
+      parentComposerId: rootBlocksLink ? undefined : parent,
+      rootComposerId: parent && !rootBlocksLink ? root : undefined,
+      childComposerIds: rootBlocksLink ? [] : kids,
       subagentTypeName: item.subagentTypeName,
       relation:
-        parent && !rootDisagrees ? 'child' : unresolved ? 'unresolved' : 'root',
+        parent && !rootBlocksLink
+          ? 'child'
+          : unresolved
+            ? 'unresolved'
+            : 'root',
     });
   }
 
   return { nodes, diagnostics };
+}
+
+/**
+ * Tree-only relationships. Copied/forked chats can retain their original root
+ * hint even though their immediate parent is present and unambiguous. Keep
+ * transfer/deletion validation strict, but do not detach these children in UI.
+ */
+export function buildDisplayFamily(
+  headers: readonly ComposerHeader[],
+): FamilyGraph {
+  return buildFamily(headers, { ignoreRootHintConflicts: true });
 }
 
 /** Composer ids to export for a selection. A child expands to its whole root family. */

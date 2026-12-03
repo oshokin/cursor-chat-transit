@@ -27,7 +27,7 @@ import { runTransfer } from './transfer-process';
 import type { EmptyWorkspaceScan } from './deletion-types';
 import type { ComposerHeader, WorkspaceEntry } from './types';
 import {
-  buildFamily,
+  buildDisplayFamily,
   descendantCount,
   directChildren,
   keptParentNote,
@@ -36,6 +36,7 @@ import {
   type FamilyGraph,
 } from './chat-family';
 import { workspacePresentation } from './workspace-presentation';
+import { chatDisplayLabels } from './chat-display-labels';
 
 /** Debounce for managed-tree result repainting. */
 export const MANAGED_TREE_REPAINT_MS = 200;
@@ -64,6 +65,8 @@ export class ChatManager
   private readonly headerIndex = new Map<string, Map<string, ComposerHeader>>();
   /** Family links for those headers. */
   private readonly familyCache = new Map<string, FamilyGraph>();
+  /** Presentation-only names disambiguated within each sibling group. */
+  private readonly chatLabels = new Map<string, Map<string, string>>();
   /** Workspace row order. Name is the default; Recent keeps the previous order. */
   private workspaceSort: 'name' | 'recent' = 'name';
   /** Sorted copy for one generation, sort mode, and visibility revision. */
@@ -680,6 +683,7 @@ export class ChatManager
     this.headerCache.clear();
     this.headerIndex.clear();
     this.familyCache.clear();
+    this.chatLabels.clear();
     this.viewRevision += 1;
     this.orderedRoots = undefined;
     this.changed.fire(undefined);
@@ -769,7 +773,7 @@ export class ChatManager
       headers,
       node.chat.composerId,
       this.familyCache.get(workspaceStatisticsKey(node.workspace)) ||
-        buildFamily(headers),
+        buildDisplayFamily(headers),
     );
   }
 
@@ -782,7 +786,7 @@ export class ChatManager
     const key = workspaceStatisticsKey(workspace);
     const headers = this.headerCache.get(key) || [];
 
-    const graph = this.familyCache.get(key) || buildFamily(headers);
+    const graph = this.familyCache.get(key) || buildDisplayFamily(headers);
 
     const index = this.headerIndex.get(key);
     const out: ComposerHeader[] = [];
@@ -959,7 +963,11 @@ export class ChatManager
         ? 'Incomplete workspace storage'
         : node.error
           ? 'Unable to load chats'
-          : node.chat?.name ||
+          : (node.chat &&
+              this.chatLabels
+                .get(workspaceStatisticsKey(node.workspace))
+                ?.get(node.chat.composerId)) ||
+            node.chat?.name ||
             (node.chat ? 'Untitled chat' : presentation.name),
       node.error
         ? vscode.TreeItemCollapsibleState.None
@@ -1079,7 +1087,7 @@ export class ChatManager
 
       const key = workspaceStatisticsKey(node.workspace);
 
-      const graph = this.familyCache.get(key) || buildFamily(headers);
+      const graph = this.familyCache.get(key) || buildDisplayFamily(headers);
 
       return directChildren(headers, node.chat.composerId, graph).map(
         (chat) => ({
@@ -1170,7 +1178,7 @@ export class ChatManager
     if (generation !== this.generation) return [];
     const ordered = orderedChatHeaders(headers);
     const key = workspaceStatisticsKey(workspace);
-    const graph = buildFamily(ordered);
+    const graph = buildDisplayFamily(ordered);
 
     this.headerCache.set(key, ordered);
 
@@ -1180,6 +1188,7 @@ export class ChatManager
     );
 
     this.familyCache.set(key, graph);
+    this.chatLabels.set(key, chatDisplayLabels(ordered, graph));
 
     const roots = topLevelChats(ordered, graph).map((chat) => ({
       workspace,
@@ -1736,7 +1745,7 @@ export class ChatManager
 
     const graph =
       this.familyCache.get(workspaceStatisticsKey(node.workspace)) ||
-      buildFamily(headers);
+      buildDisplayFamily(headers);
 
     if (!node.chat)
       return headers.map((chat) => ({ workspace: node.workspace, chat }));

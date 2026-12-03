@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.2
+
+### Changed
+
+- Update runtime and development dependencies to compatible releases, including better-sqlite3 13.2.0 with SQLite 3.54.1 and all eight offline native prebuilds. Refresh build, lint, formatting, release, and transitive dependencies while retaining compatible Node, VS Code API, and TypeScript baselines.
+
+### Fixed
+
+- Accept opaque alphanumeric, hyphen, and underscore composer IDs, including Cursor's native `task-<UUID>` subagents. Continue rejecting unsafe key delimiters and preserve exact message-prefix isolation.
+- Keep subagents under their confirmed immediate parents in Manage chats when a copied or forked chat retains a stale root hint. Missing parents and conflicting links remain unresolved; export and deletion validation stays strict.
+- Distinguish same-title sibling chats in Manage chats with collision-safe short IDs without changing stored names or merging distinct chats.
+
 ## 1.1.1
 
 ### Changed

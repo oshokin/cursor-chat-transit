@@ -370,7 +370,7 @@ The transfer scope owns cancellation subscriptions and timers. Terminal results 
 
 ## Bundled native SQLite
 
-`sqlite-native.ts` owns better-sqlite3 13.0.3, prepared-statement reuse, FULL synchronous writes and fatal-on-SQL-error rollback. `sqlite-session.ts` exposes serialized asynchronous operations. The transfer worker executes native SQL directly under `sqlite-supervisor.ts` in its independent parent. A small orphan watchdog watches only that parent's PID and kills a synchronously busy worker after host death. It has no database handles and does not enumerate processes.
+`sqlite-native.ts` owns better-sqlite3 13.2.0 (SQLite 3.54.1), prepared-statement reuse, FULL synchronous writes and fatal-on-SQL-error rollback. `sqlite-session.ts` exposes serialized asynchronous operations. The transfer worker executes native SQL directly under `sqlite-supervisor.ts` in its independent parent. A small orphan watchdog watches only that parent's PID and kills a synchronously busy worker after host death. It has no database handles and does not enumerate processes.
 
 Standalone callers (including host diagnostics) use supervised native workers with typed IPC and acknowledged, byte-bounded row batches. Up to two idle processes may be reused for two seconds; they hold no database handles, transactions or attachments. Each live connection owns an exclusive worker. Native errors and cancellation never poison another connection. Neither application path spawns the sqlite3 CLI.
 
@@ -378,6 +378,6 @@ Metadata text queries are single statements; scripts deliberately discard result
 
 Write errors close and poison the owned connection, rolling back uncommitted work. Opening writable Cursor databases requires their existing file; private staging databases explicitly opt into creation. ATTACH remains subject to schema validation and SQLite's WAL crash-atomicity restrictions. FULL is set explicitly on main and attached connections. The driver does not change Cursor's journal or locking mode.
 
-`prepare-sqlite.ts` copies only the pinned driver's runtime JS, license and eight prebuilds to vendor. The universal VSIX is offline-capable. Native loading requires Node-API 10 in the actual worker, independently of the development .nvmrc. The sqlite3 CLI is not an application or test-runner dependency. A few tests open it as a second writer and skip that case when it is absent.
+`prepare-sqlite.ts` copies only the pinned driver's runtime JS, license and eight prebuilds to vendor. The universal VSIX is offline-capable. The driver's package declares Node.js >=22, but native loading also requires Node-API 10 in the actual worker (Node.js 22.14.0+, 23.6.0+, or newer supported releases), independently of the development .nvmrc. The sqlite3 CLI is not an application or test-runner dependency. A few tests open it as a second writer and skip that case when it is absent.
 
 Human log fields use logValue rather than JSON serialization: path separators stay literal, quotes and controls are escaped. Archive JSON and durable metadata serialization remain unchanged.

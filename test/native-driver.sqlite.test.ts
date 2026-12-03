@@ -173,7 +173,7 @@ test('busy timeout rejects invalid values before opening a file', () => {
 });
 
 test('bundled engine reports the pinned SQLite version', () => {
-  assert.equal(nativeSqliteVersion(), '3.53.4');
+  assert.equal(nativeSqliteVersion(), '3.54.1');
 });
 
 test('64-bit SQLite integers survive typed IPC without Number rounding', async (t) => {

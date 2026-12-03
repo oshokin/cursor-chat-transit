@@ -84,7 +84,7 @@ export async function run(): Promise<void> {
 
       assert.equal(
         (await session.exec('SELECT sqlite_version();')).trim(),
-        '3.53.4',
+        '3.54.1',
       );
     } finally {
       await session.close();
