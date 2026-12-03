@@ -137,3 +137,32 @@ test('artifact source fails after a second concurrent change', async (t) => {
     /changed while/i,
   );
 });
+
+test('artifact source retries a same-size replacement with preserved modification time', async (t) => {
+  const root = await tempDir(t);
+  const file = path.join(root, 'race.data');
+  let calls = 0;
+
+  await fs.writeFile(file, 'first');
+
+  const before = await fs.stat(file);
+
+  const source = await readArtifactSource({
+    root,
+    filename: 'race.data',
+    isBasename: valid,
+    kind: 'Test artifact',
+    afterReadAttempt: async () => {
+      calls++;
+
+      if (calls === 1) {
+        await fs.rename(file, `${file}.old`);
+        await fs.writeFile(file, 'other');
+        await fs.utimes(file, before.atime, before.mtime);
+      }
+    },
+  });
+
+  assert.equal(calls, 2);
+  assert.equal(source?.bytes.toString(), 'other');
+});

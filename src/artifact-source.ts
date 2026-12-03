@@ -148,10 +148,16 @@ export async function readArtifactSource(
 
       await opts.afterReadAttempt?.(attempt);
       const after = await handle.stat({ bigint: true });
+      // A renamed handle can remain unchanged (notably on Windows) while the
+      // original path already names a replacement. Validate both identities.
+      const currentPath = await fs.lstat(source, { bigint: true });
 
       if (
         byteLength !== Number(after.size) ||
-        !sameIdentity(identity(opened), identity(after))
+        !sameIdentity(identity(opened), identity(after)) ||
+        !currentPath.isFile() ||
+        currentPath.isSymbolicLink() ||
+        !sameIdentity(identity(opened), identity(currentPath))
       ) {
         continue;
       }
