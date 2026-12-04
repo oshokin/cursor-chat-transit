@@ -58,6 +58,7 @@ function concurrency(name: string, fallback: number): number {
   const value = process.env[name];
 
   if (value === undefined) return fallback;
+
   if (!/^[1-9]\d*$/.test(value) || Number(value) > 64) {
     throw new Error(`${name} must be an integer between 1 and 64`);
   }
@@ -124,6 +125,7 @@ const workers = String(
     Math.max(cpuCount, minimumParallelWorkers),
   ),
 );
+
 /** Opt-in runner timing leaves ordinary test output unchanged. */
 const timing = process.env.CCT_TEST_TIMING === '1';
 const started = performance.now();
@@ -168,5 +170,6 @@ try {
       }),
     );
   }
+
   if (scratch) fs.rmSync(scratch, { recursive: true, force: true });
 }
