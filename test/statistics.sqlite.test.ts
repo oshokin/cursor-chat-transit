@@ -65,13 +65,14 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
   await execSqlScript({
     ...ctx,
     database: workspace.globalDbPath,
-    sql: `CREATE TABLE cursorDiskKV(key TEXT PRIMARY KEY,value BLOB); CREATE TABLE ItemTable(key TEXT PRIMARY KEY,value BLOB); ${headers.map((h, i) => `INSERT INTO cursorDiskKV VALUES (${sqlText(`composerData:${h.composerId}`)},${sqlText(JSON.stringify(bodies[i]))});`).join('\n')}`,
+    // No reader exists during fixture seeding; only the final commit is observable.
+    sql: `BEGIN; CREATE TABLE cursorDiskKV(key TEXT PRIMARY KEY,value BLOB); CREATE TABLE ItemTable(key TEXT PRIMARY KEY,value BLOB); ${headers.map((h, i) => `INSERT INTO cursorDiskKV VALUES (${sqlText(`composerData:${h.composerId}`)},${sqlText(JSON.stringify(bodies[i]))});`).join('\n')} COMMIT;`,
   });
 
   await execSqlScript({
     ...ctx,
     database: workspace.workspaceDbPath,
-    sql: `CREATE TABLE ItemTable(key TEXT PRIMARY KEY,value BLOB); INSERT INTO ItemTable VALUES('composer.composerData',${sqlText(JSON.stringify({ allComposers: headers }))});`,
+    sql: `BEGIN; CREATE TABLE ItemTable(key TEXT PRIMARY KEY,value BLOB); INSERT INTO ItemTable VALUES('composer.composerData',${sqlText(JSON.stringify({ allComposers: headers }))}); COMMIT;`,
   });
 
   return { root, ctx, workspace, headers };

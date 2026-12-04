@@ -317,12 +317,14 @@ export class SqliteSession {
       : path.join(__dirname, 'sqlite-worker.ts');
 
     let child = idleWorkers.pop();
+    let reused = false;
 
     if (child) {
       clearTimeout(idleTimers.get(child));
 
       if (!child.connected) child = undefined;
       else {
+        reused = true;
         child.ref();
         child.channel?.ref();
         child.removeAllListeners('error');
@@ -336,6 +338,18 @@ export class SqliteSession {
     });
 
     this.child = child;
+
+    if (process.env.CCT_TEST_TIMING === '1') {
+      console.error(
+        JSON.stringify({
+          event: 'sqlite-worker',
+          parentPid: process.pid,
+          workerPid: child.pid,
+          reused,
+          idleWorkers: idleWorkers.length,
+        }),
+      );
+    }
 
     const owned = child;
 
