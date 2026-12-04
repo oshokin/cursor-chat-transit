@@ -63,7 +63,9 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      # Reuse setup-node's lockfile-keyed npm cache without disabling lifecycle
+      # scripts, integrity checks, or auditing. Windows experiments passed this path.
+      - run: npm ci --prefer-offline
       - run: npm run ensure-ci-sqlite
       - name: Wrapper stdout, exit, and compile
         if: runner.os != 'Windows'
