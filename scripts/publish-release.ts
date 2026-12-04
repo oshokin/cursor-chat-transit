@@ -15,6 +15,8 @@ const httpServerErrorFloor = 500;
 const releasesPerPage = 100;
 const apiErrorExcerptLength = 300;
 const githubRequestTimeoutMs = 30_000;
+/** Additional reads after a successful create, allowing replicas to catch up. */
+const visibilityRetryDelaysMs = [250, 500, 1000, 2000, 4000];
 
 /** One HTTP exchange with the GitHub API. */
 export interface GitHubResponse {
@@ -26,6 +28,8 @@ export interface GitHubResponse {
 
 /** Minimal client so tests can simulate tag and release state. */
 export interface GitHubClient {
+  /** Optional wait implementation, so visibility retries need no real test timers. */
+  delay?(milliseconds: number): Promise<void>;
   /** Perform one request. Network failures reject; they are not a 404. */
   request(
     /** HTTP method. */
@@ -37,6 +41,25 @@ export interface GitHubClient {
     /** Headers that override the client defaults. */
     headers?: Record<string, string>,
   ): Promise<GitHubResponse>;
+}
+
+/** Retry only missing reads, never writes or ambiguous/error responses. */
+async function readAfterCreate<T>(
+  client: GitHubClient,
+  read: () => Promise<T>,
+  missing: (value: T) => boolean = (value) => value === null,
+): Promise<T> {
+  let value = await read();
+
+  for (const milliseconds of visibilityRetryDelaysMs) {
+    if (!missing(value)) return value;
+    if (client.delay) await client.delay(milliseconds);
+    else
+      await new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+    value = await read();
+  }
+
+  return value;
 }
 
 /** Release asset metadata returned by the GitHub API. */
@@ -291,6 +314,7 @@ async function ensureTag(
   }
 
   let writeError: unknown;
+  let createdSuccessfully = false;
 
   try {
     const created = await send(
@@ -303,7 +327,7 @@ async function ensureTag(
 
     if (created.status !== httpCreated) {
       writeError = new Error(`Creating tag ${tag} returned ${created.status}.`);
-    }
+    } else createdSuccessfully = true;
   } catch (error) {
     writeError = error;
   }
@@ -311,7 +335,9 @@ async function ensureTag(
   let current: string | null;
 
   try {
-    current = await tagCommit(client, repository, tag);
+    current = createdSuccessfully
+      ? await readAfterCreate(client, () => tagCommit(client, repository, tag))
+      : await tagCommit(client, repository, tag);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
 
@@ -435,7 +461,7 @@ async function ensureDraft(
         throw new Error(`Creating release ${tag} returned 201 without an id.`);
       }
 
-      return readRelease(client, input.repository, createdId);
+      return readRelease(client, input.repository, createdId, true);
     }
   } catch (error) {
     writeError = error;
@@ -466,12 +492,18 @@ async function readRelease(
   client: GitHubClient,
   repository: string,
   id: number,
+  afterCreate = false,
 ): Promise<Release> {
-  const response = await send(
-    client,
-    'GET',
-    `${api(repository)}/releases/${id}`,
-  );
+  /** One read; only an explicit 404 is eligible for visibility retries. */
+  const read = () => send(client, 'GET', `${api(repository)}/releases/${id}`);
+
+  const response = afterCreate
+    ? await readAfterCreate(
+        client,
+        read,
+        (value) => value.status === httpNotFound,
+      )
+    : await read();
 
   if (response.status !== httpOk) {
     throw new Error(

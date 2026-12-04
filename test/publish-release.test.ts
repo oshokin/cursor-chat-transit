@@ -263,6 +263,117 @@ test('the first publication creates a tag, uploads both files, and publishes the
   ]);
 });
 
+for (const resource of ['tag', 'release'] as const) {
+  for (const hiddenReads of [2, Infinity]) {
+    test(`${resource} creation retries only missing reads, bounded (${hiddenReads})`, async () => {
+      const state: State = { tagSha: null, release: null };
+      const publication = input(state);
+      const original = publication.client;
+      const delays: number[] = [];
+      let writes = 0;
+      let reads = 0;
+
+      publication.client = {
+        async delay(milliseconds) {
+          delays.push(milliseconds);
+        },
+        async request(method, url, body, headers) {
+          const target =
+            resource === 'tag'
+              ? url.endsWith('/git/refs')
+              : url.endsWith('/releases');
+
+          if (method === 'POST' && target) writes++;
+
+          const reading =
+            resource === 'tag'
+              ? url.includes('/git/ref/tags/')
+              : /\/releases\/7$/.test(url);
+
+          if (writes && method === 'GET' && reading && ++reads <= hiddenReads) {
+            return { status: 404, body: Buffer.from('not visible yet') };
+          }
+
+          return original.request(method, url, body, headers);
+        },
+      };
+
+      if (hiddenReads === Infinity) {
+        await assert.rejects(
+          publishRelease(publication),
+          resource === 'tag'
+            ? /Tag v1.0.1 was not created/
+            : /Reading release 7 returned 404/,
+        );
+
+        assert.equal(reads, 6);
+        assert.deepEqual(delays, [250, 500, 1000, 2000, 4000]);
+      } else {
+        await publishRelease(publication);
+        assert.deepEqual(delays, [250, 500]);
+      }
+
+      assert.equal(writes, 1);
+    });
+  }
+}
+
+for (const failure of [
+  'mismatch',
+  'forbidden',
+  'transport',
+  'failed-write',
+] as const) {
+  test(`tag creation does not retry ${failure}`, async () => {
+    const publication = input({ tagSha: null, release: null });
+    const original = publication.client;
+    let wrote = false;
+    let reads = 0;
+
+    publication.client = {
+      async delay() {
+        assert.fail('must not delay');
+      },
+      async request(method, url, body, headers) {
+        if (method === 'POST' && url.endsWith('/git/refs')) {
+          wrote = true;
+          if (failure === 'failed-write')
+            return { status: 422, body: Buffer.alloc(0) };
+        }
+
+        if (wrote && method === 'GET' && url.includes('/git/ref/tags/')) {
+          reads++;
+          if (failure === 'transport') throw new Error('socket hang up');
+          if (failure === 'forbidden')
+            return { status: 403, body: Buffer.alloc(0) };
+          if (failure === 'failed-write')
+            return { status: 404, body: Buffer.alloc(0) };
+
+          return {
+            status: 200,
+            body: Buffer.from(
+              JSON.stringify({ object: { type: 'commit', sha: 'wrong' } }),
+            ),
+          };
+        }
+
+        return original.request(method, url, body, headers);
+      },
+    };
+
+    await assert.rejects(
+      publishRelease(publication),
+      failure === 'mismatch'
+        ? /Refusing to move it/
+        : failure === 'failed-write'
+          ? /Creating tag.*422/
+          : /write result is unknown/,
+    );
+
+    assert.equal(reads, 1);
+  });
+}
+
 test('an unpublished tag on another commit moves to this commit', async () => {
   const state: State = {
     tagSha: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',

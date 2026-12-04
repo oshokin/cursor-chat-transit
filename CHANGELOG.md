@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.3
+
+### Fixed
+
+- Retry temporarily missing GitHub tag and release reads after successful creation, preventing publication from failing while newly created objects become visible. Retries are bounded, never repeat writes, and still reject conflicting tag commits.
+
 ## 1.1.2
 
 ### Changed
