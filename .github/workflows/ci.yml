@@ -89,6 +89,8 @@ jobs:
           if errorlevel 1 exit /b 1
       - name: Unit and SQLite tests
         run: npm test
+        env:
+          CCT_TEST_SQLITE_CONCURRENCY: ${{ runner.os == 'Windows' && '2' || '4' }}
 
   host-smoke:
     runs-on: ubuntu-latest

@@ -2,6 +2,7 @@ name: Windows concurrency experiment
 on:
   push:
     branches: [perf/windows-ci-measurements]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -10,12 +11,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - files: 4
-            tests: 2
           - files: 8
             tests: 2
-          - files: 8
-            tests: 4
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
