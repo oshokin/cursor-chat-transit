@@ -53,7 +53,19 @@ if (!selected.length) throw new Error('No test files found');
  * so four may run at once on every OS. Files that patch process-wide hooks
  * stay serial.
  */
-const sqliteTestConcurrency = 4;
+/** Parse explicit runner limits before spawning any test processes. */
+function concurrency(name: string, fallback: number): number {
+  const value = process.env[name];
+
+  if (value === undefined) return fallback;
+  if (!/^[1-9]\d*$/.test(value) || Number(value) > 64) {
+    throw new Error(`${name} must be an integer between 1 and 64`);
+  }
+
+  return Number(value);
+}
+
+const sqliteTestConcurrency = concurrency('CCT_TEST_SQLITE_CONCURRENCY', 4);
 /** Intra-file parallelism. Serial files are excluded below. */
 const parallelSqlite = true;
 
@@ -106,7 +118,27 @@ if (!watch) {
 const cpuCount = os.availableParallelism();
 const minimumParallelWorkers = 8;
 
-const workers = String(Math.max(cpuCount, minimumParallelWorkers));
+const workers = String(
+  concurrency(
+    'CCT_TEST_FILE_CONCURRENCY',
+    Math.max(cpuCount, minimumParallelWorkers),
+  ),
+);
+/** Opt-in runner timing leaves ordinary test output unchanged. */
+const timing = process.env.CCT_TEST_TIMING === '1';
+const started = performance.now();
+
+if (timing) {
+  console.error(
+    JSON.stringify({
+      event: 'test-run-start',
+      workers: Number(workers),
+      sqliteTestConcurrency,
+      files: selected.length,
+      platform: process.platform,
+    }),
+  );
+}
 
 /** node:test process; its exit status is this script's exit status. */
 try {
@@ -127,5 +159,14 @@ try {
   if (result.error) throw result.error;
   process.exitCode = result.status ?? 1;
 } finally {
+  if (timing) {
+    console.error(
+      JSON.stringify({
+        event: 'test-run-end',
+        durationMs: performance.now() - started,
+        exitCode: process.exitCode ?? 0,
+      }),
+    );
+  }
   if (scratch) fs.rmSync(scratch, { recursive: true, force: true });
 }

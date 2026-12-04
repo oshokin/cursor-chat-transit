@@ -14,6 +14,9 @@ import { readBundleObject } from '../src/bundle-object';
 import { observeTransfer, type TransferEvent } from '../src/transfer-events';
 import type { TransferContext, WorkspaceEntry } from '../src/types';
 
+/** Ordinary fixture I/O includes large writes on shared Windows CI runners. */
+const FIXTURE_OPERATION_TIMEOUT_MS = 120_000;
+
 /** Global and workspace databases with a writer kept open so WAL persists. */
 async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cct-read-view-'));
@@ -25,7 +28,7 @@ async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
   });
 
   const ctx: TransferContext = {
-    timeoutMs: 10000,
+    timeoutMs: FIXTURE_OPERATION_TIMEOUT_MS,
   };
 
   const workspace: WorkspaceEntry = {
